@@ -1,0 +1,50 @@
+name: clauding-onprem
+services:
+  workspace:
+    image: clauding-onprem/workspace:0.5.0
+    build:
+      context: ./apps/workspace/docker
+      network: none
+    container_name: ${CLAUDING_NAME:-clauding}
+    platform: linux/amd64
+    network_mode: none
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - projects:/workspace
+      - home:/home/node
+      - socket:/run/apibond:ro
+    env_file: ./workspace.env
+  apibond:
+    image: clauding-onprem/apibond:0.5.0
+    build:
+      context: ./apps/apibond/docker
+      network: none
+    container_name: ${CLAUDING_NAME:-clauding}-apibond
+    platform: linux/amd64
+    extra_hosts:
+      - "host.docker.internal=host-gateway"
+    pull_policy: never
+    restart: unless-stopped
+    read_only: true
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - socket:/run/apibond
+    networks: [uplink]
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('node:net').connect('/run/apibond/api.sock').on('connect',()=>process.exit(0))"]
+      interval: 30s
+      start_period: 5s
+      timeout: 4s
+networks:
+  uplink:
+    driver: bridge
+volumes:
+  projects:
+  home:
+  socket:

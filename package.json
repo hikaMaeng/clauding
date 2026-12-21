@@ -1,6 +1,6 @@
 {
   "name": "clauding",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Run Claude Code against a local or self-hosted Messages API.",
   "type": "module",
   "bin": {
@@ -13,6 +13,8 @@
     "docs"
   ],
   "scripts": {
+    "update": "python -B onprem/native/update.py",
+    "update:check": "python -B onprem/native/update.py --check",
     "test": "node --test test/*.test.js"
   },
   "engines": {

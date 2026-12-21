@@ -5,7 +5,7 @@ node --check bin/clauding.js
 npm test
 npm pack --dry-run
 npm pack
-npm install --global ./clauding-0.4.0.tgz
+npm install --global ./clauding-0.5.0.tgz
 clauding --help
 clauding --init
 clauding -- --version
