@@ -23,6 +23,7 @@ test('VS Code launch preserves native protocol arguments and the original connec
   const ideMcp = '{"mcpServers":{"ide":{"command":"literal & |"}}}';
   const original = { ...process.env, ANTHROPIC_BASE_URL: 'http://original', ANTHROPIC_AUTH_TOKEN: 'original-token', ANTHROPIC_CUSTOM_HEADERS: 'X-Fixture: original' };
   const launch = await vscodeLaunch([process.execPath, '-p', '--model', 'opus', '--input-format', 'stream-json', '--mcp-config', ideMcp], { home, cwd: home, env: original });
+  t.after(() => launch.close());
   assert.equal(launch.command, process.execPath);
   assert.equal(launch.cwd, home);
   assert.equal(launch.env.ANTHROPIC_BASE_URL, original.ANTHROPIC_BASE_URL);
@@ -37,6 +38,7 @@ test('VS Code launch preserves native protocol arguments and the original connec
 test('VS Code auxiliary commands are forwarded without a picker or Mod flags', async t => {
   const home = fixture(t);
   const launch = await vscodeLaunch([process.execPath, '--version'], { home, cwd: home });
+  t.after(() => launch.close());
   assert.deepEqual(launch.args, ['--version']);
   await assert.rejects(vscodeLaunch(['missing.exe'], { home }), /absolute Claude executable/);
 });
@@ -44,6 +46,7 @@ test('VS Code auxiliary commands are forwarded without a picker or Mod flags', a
 test('the extension SDK stream launch without --print still loads the Mod', async t => {
   const home = fixture(t);
   const launch = await vscodeLaunch([process.execPath, '--input-format', 'stream-json', '--output-format', 'stream-json'], { home, cwd: home });
+  t.after(() => launch.close());
   assert.equal(launch.args[0], '--plugin-dir');
   assert.match(launch.args[1], /mods[\\/]vscode$/);
 });
@@ -130,4 +133,33 @@ test('the Windows adapter flushes SDK frames while stdin remains open', { skip: 
     child.kill();
     await exited;
   }
+});
+
+test('setup and removal keep comments and formatting in VS Code settings', async t => {
+  const home = fixture(t);
+  const file = join(home, 'settings.json');
+  const before = '{\n  // my font\n  "editor.fontSize": 17, /* keep */\n}\n';
+  writeFileSync(file, before);
+  const { wrapper } = await setupVSCode([], { home, settingsPath: file });
+  const after = readFileSync(file, 'utf8');
+  assert.match(after, /\/\/ my font/);
+  assert.match(after, /\/\* keep \*\//);
+  assert.ok(after.includes(JSON.stringify(wrapper)));
+  await setupVSCode(['--off'], { home, settingsPath: file });
+  const restored = readFileSync(file, 'utf8');
+  assert.match(restored, /\/\/ my font/);
+  assert.equal(restored.includes('claudeCode.'), false);
+});
+
+test('a VS Code session gets one relay per configured server', async t => {
+  const home = fixture(t);
+  writeFileSync(join(home, '.clauding', 'config.json'), JSON.stringify({ models: [
+    { baseUrl: 'http://localhost:1234', model: 'one' }, { baseUrl: 'http://localhost:1234', model: 'two' },
+    { baseUrl: 'http://localhost:5678', model: 'three' }] }));
+  const launch = await vscodeLaunch([process.execPath, '--input-format', 'stream-json'], { home, cwd: home });
+  t.after(() => launch.close());
+  const relays = JSON.parse(launch.env.CLAUDING_VSCODE_RELAYS);
+  assert.deepEqual(Object.keys(relays), ['http://localhost:1234', 'http://localhost:5678']);
+  assert.equal(new Set(Object.values(relays)).size, 2);
+  assert.match(launch.env.NO_PROXY, /127\.0\.0\.1/);
 });

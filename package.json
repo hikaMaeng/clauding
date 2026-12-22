@@ -1,6 +1,6 @@
 {
   "name": "clauding",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Run Claude Code against a local or self-hosted Messages API.",
   "type": "module",
   "bin": {

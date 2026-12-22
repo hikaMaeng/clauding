@@ -19,7 +19,7 @@ function fixture(t) {
   mkdirSync(configDir, { recursive: true });
   mkdirSync(bin);
   mkdirSync(project);
-  const source = `console.log(JSON.stringify({args:process.argv.slice(2),cwd:process.cwd(),url:process.env.ANTHROPIC_BASE_URL,model:process.env.ANTHROPIC_MODEL??null,token:process.env.ANTHROPIC_AUTH_TOKEN,context:process.env.CLAUDE_CODE_MAX_CONTEXT_TOKENS??null,key:process.env.ANTHROPIC_API_KEY??null}));process.exitCode=23;`;
+  const source = `console.log(JSON.stringify({args:process.argv.slice(2),cwd:process.cwd(),url:process.env.ANTHROPIC_BASE_URL,relay:process.env.CLAUDING_RELAY_URL,haiku:process.env.ANTHROPIC_DEFAULT_HAIKU_MODEL,subagent:process.env.CLAUDE_CODE_SUBAGENT_MODEL,model:process.env.ANTHROPIC_MODEL??null,token:process.env.ANTHROPIC_AUTH_TOKEN,context:process.env.CLAUDE_CODE_MAX_CONTEXT_TOKENS??null,key:process.env.ANTHROPIC_API_KEY??null}));process.exitCode=23;`;
   if (process.platform === 'win32') {
     const packageDir = join(bin, 'node_modules', '@anthropic-ai', 'claude-code');
     mkdirSync(packageDir, { recursive: true });
@@ -53,9 +53,12 @@ test('legacy BOM config preserves cwd, MCP, literal arguments, and child exit co
   const literal = 'a "quoted" prompt & | --select-model';
   const result = f.run(f.project, '--', '-p', literal);
   assert.equal(result.status, 23, result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout), {
+  const { url, relay, ...actual } = JSON.parse(result.stdout);
+  assert.match(url, /^http:\/\/127\.0\.0\.1:\d+$/);
+  assert.equal(relay, url);
+  assert.deepEqual(actual, {
     args: ['--mcp-config', f.mcp, '--model', 'legacy', '-p', literal],
-    cwd: f.project, url: 'http://localhost:1234', model: null, token: 'lmstudio', context: '65536', key: null,
+    cwd: f.project, haiku: 'legacy', subagent: 'legacy', model: null, token: 'lmstudio', context: '65536', key: null,
   });
 });
 
@@ -94,7 +97,7 @@ test('selected list item supplies its own URL, token and context', (t) => {
   const actual = JSON.parse(result.stdout);
   assert.deepEqual(actual.args, ['--model', 'second', '--version']);
   assert.equal(actual.cwd, f.project);
-  assert.equal(actual.url, 'http://localhost:5678');
+  assert.equal(actual.haiku, 'second');
   assert.equal(actual.token, 'second-token');
   assert.equal(actual.context, '131072');
   assert.equal(actual.key, null);
@@ -133,4 +136,29 @@ test('init keeps an existing wrapped config intact', (t) => {
   assert.equal(f.run('--init').status, 0);
   assert.deepEqual(readFileSync(f.configPath), before);
   assert.equal(f.run('--version').status, 23);
+});
+
+test('init with an address and model works offline, and add keeps the saved entry', (t) => {
+  const f = fixture(t);
+  const init = f.run('--init', '127.0.0.1:9/v1/', 'first');
+  assert.equal(init.status, 0, init.stderr);
+  assert.match(init.stdout, /codexing --init http:\/\/127\.0\.0\.1:9\/v1 first/);
+  const first = { baseUrl: 'http://127.0.0.1:9', model: 'first' };
+  assert.deepEqual(JSON.parse(readFileSync(f.configPath)), first);
+  assert.equal(f.run('--add', 'http://127.0.0.1:9', 'second').status, 0);
+  assert.equal(f.run('--add', 'http://127.0.0.1:9', 'second').status, 0);
+  assert.deepEqual(JSON.parse(readFileSync(f.configPath)), { models: [first, { ...first, model: 'second' }] });
+});
+
+test('a launch inside another Clauding session does not conflict with its relay', (t) => {
+  const f = fixture(t);
+  f.config({ baseUrl: 'http://localhost:1234', model: 'nested' });
+  f.env.ANTHROPIC_BASE_URL = f.env.CLAUDING_RELAY_URL = 'http://127.0.0.1:5';
+  assert.equal(f.run('--version').status, 23);
+});
+
+test('a missing config in a script fails with the setup command', (t) => {
+  const result = fixture(t).run('--version');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /clauding --init/);
 });

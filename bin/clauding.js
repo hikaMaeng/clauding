@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { selectModel, validateConfig } from '../lib/models.js';
-import { assertEndpointCompatible } from '../lib/endpoint.js';
+import { discoverConnection } from '../lib/discover.js';
+import { assertEndpointCompatible, normalizeEndpoint } from '../lib/endpoint.js';
+import { startGateway } from '../lib/gateway.js';
 import { makeEnvironment } from '../lib/environment.js';
 import { superviseChild } from '../lib/lifecycle.js';
 
@@ -22,25 +24,56 @@ function readJson(file) {
   }
 }
 
-/** Create a user config once, leaving an existing config intact. */
-function initConfig(args) {
-  if (args.length !== 0 && args.length !== 2) {
-    throw new Error('Usage: clauding --init [base-url model-id]');
-  }
-  const [baseUrl = 'http://127.0.0.1:1234', model = 'openai/gpt-oss-20b'] = args;
-  const config = { baseUrl, model };
-  validateConfig(config, configPath);
+/** Write a new connection file without replacing one created meanwhile. */
+function createConfig(connection) {
+  validateConfig(connection, configPath);
   mkdirSync(configDir, { recursive: true });
-  try {
-    writeFileSync(configPath, JSON.stringify(config, null, 2) + '\n', {
-      flag: 'wx',
-      mode: 0o600,
-    });
-    console.log(`Created ${configPath}`);
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-    console.log(`Already exists: ${configPath}`);
+  writeFileSync(configPath, JSON.stringify(connection, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+  console.error(`Saved ${connection.model} @ ${connection.baseUrl}\nConfig: ${configPath}`);
+  if (connection.contextTokens == null) {
+    console.error('The server did not report its context window, so Claude Code may assume 1,000,000 tokens.\nSet contextTokens in the config to the window your server uses.');
   }
+}
+
+/** Create a user config once, leaving an existing config intact. */
+async function initConfig(args) {
+  if (args.length > 2) throw new Error('Usage: clauding --init [server-address [model-id]]');
+  if (existsSync(configPath)) {
+    console.log(`Already exists: ${configPath}\nUse clauding --add to save another model.`);
+    return;
+  }
+  const connection = await discoverConnection(args);
+  createConfig(connection);
+  console.log(`Ready. Run clauding in a project folder, or clauding /vscode for the VS Code chat.
+For Codex with the same model: codexing --init ${connection.baseUrl}/v1 ${connection.model}`);
+}
+
+/** Append a connection, keeping every saved entry. */
+async function addConfig(args) {
+  if (args.length > 2) throw new Error('Usage: clauding --add [server-address [model-id]]');
+  if (!existsSync(configPath)) return initConfig(args);
+  const config = readJson(configPath);
+  const models = Object.hasOwn(config, 'models') ? config.models : [config];
+  if (!Array.isArray(models)) throw new Error(`Set models to a non-empty array in ${configPath}`);
+  const connection = await discoverConnection(args);
+  validateConfig(connection, configPath);
+  if (models.some(item => item.model === connection.model && normalizeEndpoint(item.baseUrl) === connection.baseUrl)) {
+    console.log(`Already saved: ${connection.model} @ ${connection.baseUrl}`);
+    return;
+  }
+  const staged = `${configPath}.tmp`;
+  writeFileSync(staged, JSON.stringify({ models: [...models, connection] }, null, 2) + '\n', { mode: 0o600 });
+  renameSync(staged, configPath);
+  console.log(`Added model ${models.length + 1}: ${connection.model} @ ${connection.baseUrl}`);
+}
+
+/** On the first interactive run, find a model server instead of asking for a file. */
+async function requireConfig() {
+  if (existsSync(configPath)) return;
+  if (!process.stdin.isTTY || !process.stderr.isTTY) {
+    throw new Error(`Configuration not found: ${configPath}. Run clauding --init first.`);
+  }
+  createConfig(await discoverConnection());
 }
 
 /** Resolve the official native or npm entry point without a command shell. */
@@ -76,7 +109,8 @@ function findClaude() {
 async function main(args) {
   if (args[0] === '--help' || args[0] === '-h') {
     console.log(`Usage: clauding [--select-model <index|model-id>] [folder] [--] [Claude Code options]
-       clauding --init [base-url model-id]
+       clauding --init [server-address [model-id]]   find a server and save it
+       clauding --add [server-address [model-id]]    save another model
        clauding /vscode [--select-model <index|model-id> | --off]
 
 Config: ${configPath}
@@ -85,10 +119,15 @@ Claude Code help: clauding -- --help`);
     return;
   }
   if (args[0] === '--init') {
-    initConfig(args.slice(1));
+    await initConfig(args.slice(1));
+    return;
+  }
+  if (args[0] === '--add') {
+    await addConfig(args.slice(1));
     return;
   }
   if (args[0] === '/vscode') {
+    if (args[1] !== '--off') await requireConfig();
     const { setupVSCode } = await import('../lib/vscode-setup.js');
     await setupVSCode(args.slice(1));
     return;
@@ -101,29 +140,34 @@ Claude Code help: clauding -- --help`);
     }
     args = args.slice(2);
   }
-  if (!existsSync(configPath)) {
-    throw new Error(`Configuration not found: ${configPath}. Run clauding --init first.`);
-  }
   const hasFolder = args.length > 0 && !args[0].startsWith('-');
   const cwd = hasFolder ? resolve(args[0]) : process.cwd();
   if (!statSync(cwd, { throwIfNoEntry: false })?.isDirectory()) {
     throw new Error(`Folder not found: ${cwd}`);
   }
+  await requireConfig();
   const config = await selectModel(readJson(configPath), configPath, selector);
   const remaining = args.slice(hasFolder ? 1 : 0);
   const passthrough = remaining[0] === '--' ? remaining.slice(1) : remaining;
+  // A session started inside another Clauding session inherits that session's relay.
+  if (process.env.CLAUDING_RELAY_URL && process.env.ANTHROPIC_BASE_URL === process.env.CLAUDING_RELAY_URL) {
+    delete process.env.ANTHROPIC_BASE_URL;
+  }
   assertEndpointCompatible({ baseUrl: config.baseUrl, cwd, args: passthrough });
   const mcp = existsSync(mcpPath) ? ['--mcp-config', mcpPath] : [];
   const { command, prefix } = findClaude();
-  const child = spawn(command, [...prefix, ...mcp, '--model', config.model.trim(), ...passthrough], {
-    cwd,
-    env: makeEnvironment(config),
-    stdio: 'inherit',
-  });
+  const relay = await startGateway(config, { strict: false });
   try {
+    const child = spawn(command, [...prefix, ...mcp, '--model', config.model.trim(), ...passthrough], {
+      cwd,
+      env: { ...makeEnvironment({ ...config, baseUrl: relay.baseUrl }), CLAUDING_RELAY_URL: relay.baseUrl },
+      stdio: 'inherit',
+    });
     process.exitCode = await superviseChild(child);
   } catch (error) {
     throw new Error(error.code === 'ENOENT' ? 'Claude Code was not found on PATH.' : error.message);
+  } finally {
+    relay.close();
   }
 }
 

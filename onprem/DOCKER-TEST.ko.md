@@ -2,7 +2,7 @@
 
 이 문서는 시험용 Docker 환경을 재현할 때 쓴다. 사용자 PC에는 [네이티브 ZIP](native/README.ko.md)을 설치한다.
 
-대상 PC에 `clauding-onprem-0.5.0-linux-amd64.zip` 한 개를 복사한다. 압축을 풀고 Windows에서는 `install.ps1`, Linux와 macOS에서는 `install.sh`를 실행한다. 설치가 끝나면 호스트 터미널에서 다음 명령으로 바로 코딩을 시작한다.
+대상 PC에 `clauding-onprem-0.6.0-linux-amd64.zip` 한 개를 복사한다. 압축을 풀고 Windows에서는 `install.ps1`, Linux와 macOS에서는 `install.sh`를 실행한다. 설치가 끝나면 호스트 터미널에서 다음 명령으로 바로 코딩을 시작한다.
 
 ```sh
 docker exec -it clauding clauding
@@ -48,7 +48,7 @@ Linux Engine에서는 중계기가 `host-gateway`로 호스트에 연결한다. 
 예시는 USB가 `E:\`이고 설치 폴더가 사용자 홈 아래 `Clauding`일 때다. 드라이브 문자와 원본 경로는 실제 위치에 맞춘다. 새 폴더를 사용한다.
 
 ```powershell
-$name = 'clauding-onprem-0.5.0-linux-amd64.zip'
+$name = 'clauding-onprem-0.6.0-linux-amd64.zip'
 $dest = Join-Path $HOME 'Clauding'
 New-Item -ItemType Directory -Path $dest -ErrorAction Stop
 Copy-Item -LiteralPath (Join-Path 'E:\' $name) -Destination $dest -ErrorAction Stop
@@ -70,7 +70,7 @@ Linux의 USB 경로 예시는 `/media/$USER/USB`다. macOS에서는 첫 줄을 `
 
 ```sh
 src="/media/$USER/USB"
-name=clauding-onprem-0.5.0-linux-amd64.zip
+name=clauding-onprem-0.6.0-linux-amd64.zip
 mkdir "$HOME/Clauding" && cd "$HOME/Clauding" &&
   cp "$src/$name" . &&
   if command -v sha256sum >/dev/null; then sha256sum "$name"; else shasum -a 256 "$name"; fi

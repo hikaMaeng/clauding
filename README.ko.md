@@ -52,15 +52,25 @@ clauding --help
 
 ### 2. 연결 정보 저장
 
-아래 `my-local-model`을 서버에서 제공하는 실제 모델 ID로 바꿔 실행합니다.
+모델 서버를 켜고 실행합니다.
 
 ```sh
-clauding --init http://127.0.0.1:1234 my-local-model
+clauding --init
 ```
 
-설정은 `~/.clauding/config.json`에 저장됩니다. Windows에서는 `%USERPROFILE%\.clauding\config.json`입니다. 이미 파일이 있으면 `--init`은 그대로 보존하므로, 이후 변경은 파일을 직접 편집하면 됩니다.
+이 PC에서 실행 중인 LM Studio, Ollama, vLLM, llama.cpp, Apibond를 기본 포트로 찾습니다. 모델이 하나면 바로 저장하고, 여러 개면 번호를 묻습니다. 서버가 컨텍스트 크기를 알려 주면 함께 저장합니다. 이 단계를 건너뛰고 터미널에서 `clauding`을 실행해도 설정이 없으면 같은 과정이 먼저 나옵니다.
 
-주소는 `/v1/messages` 앞의 기본 URL을 사용하세요. 위 예시는 `http://127.0.0.1:1234`입니다. 다른 컴퓨터에서 추론한다면 해당 서버의 주소와 포트를 지정합니다.
+다른 컴퓨터의 서버는 주소를 적습니다. `http://`와 끝의 `/v1`은 있어도 되고 없어도 됩니다. 모델 ID까지 적으면 서버가 꺼져 있어도 저장합니다.
+
+```sh
+clauding --init 192.168.0.10:1234
+clauding --init 192.168.0.10:1234 my-local-model
+clauding --add                              # 다른 모델이나 서버 추가
+```
+
+Codex에서도 같은 모델을 쓰려면 저장 후 출력되는 `codexing --init …` 명령을 실행하세요. [Codexing](https://github.com/hikaMaeng/codexing)은 별도로 설치합니다.
+
+설정은 `~/.clauding/config.json`에 저장됩니다. Windows에서는 `%USERPROFILE%\.clauding\config.json`입니다. 이미 파일이 있으면 `--init`은 그대로 보존합니다. 모델은 `--add`로 추가하고 나머지 값은 파일에서 고칩니다.
 
 ### 3. 프로젝트에서 실행
 
@@ -222,7 +232,7 @@ clauding /vscode --select-model my-local-model
 | 증상 | 확인할 내용 |
 | --- | --- |
 | `/vscode`를 폴더로 해석하거나 도움말에 표시되지 않음 | Clauding을 업데이트합니다. Windows에서는 `Get-Command clauding -All`로 예전 PowerShell 스크립트가 npm 런처보다 먼저 실행되는지 확인하세요. |
-| VS Code의 `settings.json`을 읽지 못함 | 자동 등록은 표준 JSON 형식을 요구합니다. 사용자 설정을 백업한 뒤 주석과 마지막 항목 뒤의 쉼표를 정리하고 다시 등록합니다. |
+| VS Code의 `settings.json`을 읽지 못함 | 주석과 마지막 쉼표는 그대로 두어도 됩니다. 문법 오류나 중복된 항목을 고친 뒤 다시 등록합니다. |
 | 버튼이 보이지 않음 | 공식 확장과 기본 로컬 프로필을 확인합니다. **Claude Code: Use Terminal**을 끄고 창을 다시 불러온 다음, 새 채팅에서 `/clauding`을 입력합니다. 확장이나 조직 정책이 Mod를 제한할 수도 있습니다. |
 | 로그인 화면이 나오거나 계정 확인이 지연됨 | **Continue without Signing In**이 표시되면 선택한 뒤 새 채팅에서 ON 상태를 확인합니다. 계정 확인 실패 안내가 나오면 **Clauding ON**을 직접 선택합니다. 실제로 사용 중인 프로필에 등록 명령이 출력한 두 설정이 적용되었는지도 확인하세요. |
 | **ON**인데 답변이 오지 않음 | VS Code가 실행 중인 컴퓨터에서 서버에 접근할 수 있는지, `POST /v1/messages`가 토큰을 허용하는지, 버튼 옆의 모델 ID가 서버에 등록된 값인지 확인합니다. |

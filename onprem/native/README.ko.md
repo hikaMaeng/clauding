@@ -21,11 +21,11 @@ Windows에서는 설정 → 시스템 → 정보의 시스템 종류를 확인�
 
 예시는 이 환경에서 확인한 Apibond 주소 `http://192.168.0.6:18180`을 사용한다. 설치할 때 실제 사내 서버의 주소로 바꾼다. 같은 PC에서 API가 실행될 때만 `127.0.0.1`을 쓴다. 주소를 생략하면 `http://127.0.0.1:18180`이 기본값이다.
 
-서버는 Anthropic Messages 형식의 `POST /v1/messages`와 스트리밍, 도구 호출을 지원해야 한다. 기본 모델 ID는 `qwen38-27b`, 컨텍스트 길이는 150,000토큰이다. Apibond와 모델 파일은 ZIP에 들어 있지 않다. OpenAI Chat Completions만 제공하는 서버에는 Messages 호환 게이트웨이가 필요하다.
+서버는 Anthropic Messages 형식의 `POST /v1/messages`와 스트리밍, 도구 호출을 지원해야 한다. 서버에 `qwen38-27b`가 있으면 이 모델을 150,000토큰으로 저장한다. 없으면 목록에서 고른다. 목록을 읽지 못해도 `qwen38-27b`를 저장한다. 다른 모델은 `install.cmd <주소> <모델 ID>`처럼 지정한다. Apibond와 모델 파일은 ZIP에 들어 있지 않다. OpenAI Chat Completions만 제공하는 서버에는 Messages 호환 게이트웨이가 필요하다.
 
 ## Windows PowerShell
 
-USB 드라이브가 `E:`인 예다. 빈 폴더에 압축을 풀고 설치한다. 설치 중에는 모델 서버에 연결하지 않는다.
+USB 드라이브가 `E:`인 예다. 빈 폴더에 압축을 풀고 설치한다. 설치 명령은 서버의 모델 목록을 한 번 조회한다. 서버가 꺼져 있어도 설치된다.
 
 ```powershell
 $name = '{{PREFIX}}-windows-x64.zip'
@@ -83,11 +83,12 @@ sh "$HOME/Clauding/install.sh" http://192.168.0.6:18180
 
 - 로컬 설치가 끝나면 `Installed offline`이 표시된다. `--check`는 임시 폴더에서 도구를 끄고 사내 모델에 `Reply only OK.`를 보낸다. `PASS`와 모델 ID가 나오면 응답까지 확인한 상태다. 사용자 지정 모델 ID에는 `unrecognized_model` 경고가 함께 나올 수 있다.
 - 설정 파일은 Windows의 `%USERPROFILE%\.clauding-native\config.json`, Linux와 macOS의 `~/.clauding-native/config.json`이다. 다시 설치해도 기존 값은 유지한다. API 주소는 `baseUrl`, 모델은 `model`, 컨텍스트 길이는 `contextTokens`를 수정한다. Bearer 인증이 필요한 서버에서는 `authToken`을 추가한다. 이 파일은 평문이므로 공유하지 않는다.
+- 여러 모델은 같은 형식의 객체를 `models` 배열에 넣는다. 실행할 때 번호로 고르거나 `--select-model 2`를 지정한다. 같은 폴더에 `mcp.json`을 두면 MCP 서버를 함께 불러온다.
 - 실행 시 작업 폴더를 첫 번째 인수로 지정할 수도 있다. 일반 Claude Code와 Clauding의 기존 설정이나 시스템 PATH는 변경하지 않는다. 대화 기록과 전용 설정은 `.clauding-native` 아래에 쌓인다. 프로젝트는 현재 OS의 작업 폴더에 저장된다.
 - Windows에서 Git Bash가 없으면 PowerShell 도구를 사용한다. Git이나 프로젝트별 빌드 도구와 라이브러리는 개발 환경에 맞춰 따로 준비한다.
 
 ## 통신 범위
 
-실행 중에만 Clauding 프로세스가 임의의 로컬 포트를 열고 Qwen용 시스템 지시문 순서를 조정한다. 별도 중계 서비스를 설치할 필요는 없다. 이 경로는 지정 모델의 메시지와 토큰 계산 요청만 사내 API로 보낸다. 루프백, 사설 IPv4, IPv6 ULA 및 이 주소로 해석되는 호스트 이름을 지원한다. 외부 주소와 리디렉션은 거부한다.
+실행 중에만 Clauding 프로세스가 임의의 로컬 포트를 열고 Qwen용 시스템 지시문 순서를 조정한다. 별도 중계 서비스를 설치할 필요는 없다. 이 경로는 지정 모델의 메시지와 토큰 계산 요청만 사내 API로 보낸다. 루프백, 사설 IPv4, `100.64.0.0/10`, IPv6 ULA 및 이 주소로 해석되는 호스트 이름을 지원한다. 외부 주소와 리디렉션은 거부한다.
 
 이 패키지는 OS 방화벽을 변경하지 않는다. 셸에서 실행한 명령과 개발 도구는 PC의 네트워크 권한을 그대로 사용한다. 사내 API 이외의 모든 통신을 금지하려면 PC나 사내망에서 별도 차단 정책을 적용한다. 프롬프트와 코드가 전달되는 추론 서버의 범위는 Apibond 라우팅 설정도 확인한다.

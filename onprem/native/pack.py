@@ -11,8 +11,8 @@ from fetch import targets, node, checksum
 source = Path(__file__).resolve().parent
 root = source.parents[1]
 version = json.loads((root / 'package.json').read_text(encoding='utf-8'))['version']
-modules = ('models','lifecycle','environment','endpoint')
-scripts = ('clauding.mjs','gateway.mjs','install.cmd','clauding.cmd','install.sh','clauding')
+modules = ('models','lifecycle','environment','endpoint','gateway','discover')
+scripts = ('clauding.mjs','install.cmd','clauding.cmd','install.sh','clauding')
 
 
 def prefix(claude):

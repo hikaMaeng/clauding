@@ -41,7 +41,7 @@ def host_target():
     return target
 
 
-def smoke(folder, stage, claude, api):
+def smoke(folder, stage, claude, api, model):
     target = host_target()
     app = stage / 'installed'
     work = stage / 'work'
@@ -66,9 +66,9 @@ def smoke(folder, stage, claude, api):
         raise ValueError('Wrong Claude Code binary version')
     if run(node, '--version', timeout=30).strip() != 'v'+fetch.node:
         raise ValueError('Wrong Node version')
-    print(run(node, '--test', pack.source / 'gateway.test.mjs'))
+    print(run(node, '--test', pack.root / 'test/gateway.test.js'))
     launcher = [node, app / 'clauding.mjs']
-    print(run(*launcher, '--install', api), flush=True)
+    print(run(*launcher, '--install', api, model), flush=True)
     print(run(*launcher, '--check'), flush=True)
     # Only allow a file write in the disposable test workspace. Do not execute generated code.
     output = run(*launcher, '--', '-p',
@@ -76,10 +76,10 @@ def smoke(folder, stage, claude, api):
                  '--tools', 'Write', '--allowedTools', 'Write', '--max-turns', '4',
                  '--output-format', 'json', '--no-session-persistence')
     response = json.loads(output)
-    if (response.get('is_error') or not response.get('modelUsage', {}).get('qwen38-27b')
+    if (response.get('is_error') or not response.get('modelUsage', {}).get(model)
             or (work / 'result.txt').read_text(encoding='utf-8').strip() != '16'):
-        raise ValueError('Qwen file-writing test failed')
-    print('PASS: qwen38-27b wrote 16', flush=True)
+        raise ValueError(model+' file-writing test failed')
+    print('PASS:', model, 'wrote 16', flush=True)
     return target
 
 
@@ -134,14 +134,14 @@ def update(args):
         packages = fetch.download(dist / 'runtime-cache', stage, claude)
         staged = stage / 'release'
         hashes = pack.assemble(stage, staged, claude)
-        host = smoke(staged, stage, claude, args.api)
+        host = smoke(staged, stage, claude, args.api, args.model)
         if pack.fingerprint(claude) != fingerprint:
             raise ValueError('Build inputs changed. Run again.')
         now = datetime.now(timezone.utc)
         folder = pack.prefix(claude)+'-'+now.strftime('%Y%m%dT%H%M%SZ')
         info = dict(folder=folder, claude=claude, clauding=pack.version, node=fetch.node,
                     previous=previous.get('folder'), created=now.isoformat(), fingerprint=fingerprint,
-                    smokeTest=host, model='qwen38-27b', upstream=packages, sha256=hashes)
+                    smokeTest=host, model=args.model, upstream=packages, sha256=hashes)
         publish(staged, release, info)
         print('Verified ZIPs:', release / folder)
 
@@ -152,6 +152,7 @@ if __name__ == '__main__':
     mode.add_argument('--check', action='store_true')
     mode.add_argument('--rebuild', action='store_true')
     parser.add_argument('--api', default='http://127.0.0.1:18180')
+    parser.add_argument('--model', default='qwen38-27b')
     args = parser.parse_args()
     if args.check:
         update(args)

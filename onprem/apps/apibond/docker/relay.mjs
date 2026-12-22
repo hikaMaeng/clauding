@@ -1,31 +1,11 @@
 import http from 'node:http';
 import fs from 'node:fs';
+import { normalizeSystem } from './gateway.js'; // Copied from lib/ by the image build.
 
 const socket = '/run/apibond/api.sock';
 const paths = new Set(['/v1/messages', '/v1/messages/count_tokens']);
 fs.rmSync(socket, { force: true });
 process.umask(0o077);
-
-// Claude Code can append system reminders after a user turn. Qwen's template
-// accepts system text only at the start. Preserve the order of the text blocks.
-function normalizeSystem(payload) {
-  if (!Array.isArray(payload.messages) || !payload.messages.some(m => m.role === 'system')) return;
-  const text = [];
-  function append(content) {
-    if (typeof content === 'string') text.push(content);
-    else for (const block of content) {
-      if (block.type !== 'text' || typeof block.text !== 'string') throw new Error('Non-text system block');
-      text.push(block.text);
-    }
-  }
-  if (payload.system != null) append(payload.system);
-  payload.messages = payload.messages.filter(message => {
-    if (message.role !== 'system') return true;
-    append(message.content);
-    return false;
-  });
-  payload.system = text.join('\n\n');
-}
 
 http.createServer(async (req, res) => {
   function fail(status, message) {

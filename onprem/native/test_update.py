@@ -52,7 +52,7 @@ class ReleaseTests(unittest.TestCase):
             directory = Path(tmp)
             release = directory / 'native'
             release.mkdir()
-            args = argparse.Namespace(api='http://localhost:18180', check=False, rebuild=False)
+            args = argparse.Namespace(api='http://localhost:18180', model='qwen38-27b', check=False, rebuild=False)
 
             def build(stage, staged, version):
                 staged.mkdir()

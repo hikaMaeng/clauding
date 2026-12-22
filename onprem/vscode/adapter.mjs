@@ -2,10 +2,12 @@ import { spawn } from 'node:child_process';
 import { writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
-import { profile, configPath, executable, read } from './profile.mjs';
+import { profile, configPath, defaultContext, executable, read } from './profile.mjs';
 import { makeProvider, toml } from './codexing/provider.js';
-import { startGateway as messages } from './clauding/gateway.mjs';
+import { startGateway as messages } from './clauding/gateway.js';
 import { startGateway as responses } from './codexing/gateway.mjs';
+import { validateConfig } from './clauding/models.js';
+import { makeEnvironment } from './clauding/environment.js';
 import { superviseChild } from './codexing/lifecycle.js';
 
 function catalog(config) {
@@ -14,7 +16,7 @@ function catalog(config) {
     base_instructions:'You are a coding assistant. Use apply_patch for file edits and follow the available tool contracts.',
     default_reasoning_level:'none', supported_reasoning_levels:[], shell_type:'shell_command',
     visibility:'list',supported_in_api:true,priority:0,support_verbosity:false,
-    apply_patch_tool_type:'freeform',input_modalities:['text'],context_window:config.contextTokens,
+    apply_patch_tool_type:'freeform',input_modalities:['text'],context_window:config.contextTokens??defaultContext,
     experimental_supported_tools:[],truncation_policy:{mode:'tokens',limit:10000}
   }]});
   const path=join(profile,'codex',createHash('sha256').update(body).digest('hex')+'.json');
@@ -25,7 +27,8 @@ function catalog(config) {
 
 export async function launch(name,args) {
   const config=read(configPath);
-  if (config.model!=='qwen38-27b' || config.contextTokens!==150000) throw new Error('Unexpected model configuration');
+  validateConfig(config,configPath);
+  config.model=config.model.trim();
   const command=executable(name);
   let env={...process.env};
   for (const key of Object.keys(env)) {
@@ -37,14 +40,8 @@ export async function launch(name,args) {
     if (claude) {
       const binary=args.shift();
       if (!binary || resolve(binary)!==command) throw new Error('Unexpected Claude executable');
-      Object.assign(env,{
-        CLAUDE_CONFIG_DIR:join(profile,'claude'),ANTHROPIC_BASE_URL:gateway.baseUrl,
-        ANTHROPIC_AUTH_TOKEN:gateway.authToken,ANTHROPIC_MODEL:config.model,
-        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:'1',DISABLE_AUTOUPDATER:'1',
-        CLAUDE_CODE_MAX_CONTEXT_TOKENS:String(config.contextTokens),CLAUDE_CODE_SUBAGENT_MODEL:config.model,
-        ANTHROPIC_DEFAULT_HAIKU_MODEL:config.model,ANTHROPIC_DEFAULT_SONNET_MODEL:config.model,
-        ANTHROPIC_DEFAULT_OPUS_MODEL:config.model
-      });
+      env={...makeEnvironment({...config,baseUrl:gateway.baseUrl,authToken:gateway.authToken},env),
+        CLAUDE_CONFIG_DIR:join(profile,'claude'),ANTHROPIC_MODEL:config.model,DISABLE_AUTOUPDATER:'1'};
       if (args.includes('--print') || args.includes('-p') || args.includes('stream-json')) {
         const i=args.indexOf('--model');
         if (i>=0) args[i+1]=config.model;

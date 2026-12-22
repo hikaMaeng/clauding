@@ -29,6 +29,8 @@ The built-in Claude model menu remains intact. While ON, the model shown in the 
 
 The child receives an in-memory snapshot of the relevant inherited environment values so the Mod can restore them after a toggle or reload. This snapshot is not written to disk; it is part of that process's environment. The native Windows adapter relays stdin/stdout/stderr without a command shell and uses a Windows Job Object to end its descendants when the adapter exits.
 
+The adapter opens one relay per configured server for the lifetime of the process. A server added to `config.json` later is reached directly until the next conversation.
+
 The optional Clauding MCP file is added alongside the extension's own IDE MCP definitions at process startup. Those tools remain loaded in both modes. Toggling changes model routing, not the MCP server inventory or permission mode.
 
 To disable the Mod from Claude Code's plugin manager, first turn Clauding OFF or start a fresh conversation afterwards. Removing a running Mod cannot rewind environment changes it already made. The external `/vscode --off` command restores only its two registered settings and leaves other current VS Code settings intact. If either registered value was edited afterwards, automatic restoration stops rather than overwriting the edit. Start a new conversation or reload after unregistering.
@@ -37,7 +39,7 @@ To disable the Mod from Claude Code's plugin manager, first turn Clauding OFF or
 
 - Install Node.js 22+, VS Code, and the official Anthropic extension first.
 - On Windows, setup builds a small executable using the existing .NET Framework C# compiler. It stops before changing VS Code settings if the compiler is unavailable.
-- Automatic setup currently accepts a JSON settings file; comments or trailing commas must be removed before setup. A parse failure leaves the file untouched.
+- Setup changes only its own properties and keeps comments, trailing commas, and formatting. A parse failure leaves the file untouched.
 - An old PowerShell shim can intercept `clauding` before the npm command. Check `Get-Command clauding -All` if `/vscode` is treated as a folder.
 - If the login page persists, check that setup targeted the active VS Code profile and reload the window. Hiding the login page alone does not establish API connectivity.
 - Provider protocol, streaming, tools, model quality, and response speed still depend on the selected server/model. Clauding does not supply a server or Anthropic subscription.

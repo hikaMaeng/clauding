@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 const dir=process.argv[2];
-const {executable}=await import(pathToFileURL(join(dir,'profile.mjs')));
+const {executable,configPath,read}=await import(pathToFileURL(join(dir,'profile.mjs')));
 const wrap=name=>join(dir,name+'-vscode'+(process.platform==='win32'?'.exe':''));
 console.log('Claude Code',execFileSync(wrap('clauding'),[executable('claude'),'--version'],{encoding:'utf8',timeout:20000}).trim());
 const child=spawn(wrap('codexing'),['app-server'],{stdio:['pipe','pipe','pipe']});
@@ -23,7 +23,7 @@ createInterface({input:child.stdout}).on('line',line=>{
    assert.equal(result.requiresOpenaiAuth,false);account=true;
  } else if(id===3){
    console.log('catalog',result.data.map(m=>m.model));
-   assert.ok(result.data.some(m=>m.model==='qwen38-27b'));model=true;
+   assert.ok(result.data.some(m=>m.model===read(configPath).model));model=true;
  }
  if(account&&model)child.stdin.end();
 });

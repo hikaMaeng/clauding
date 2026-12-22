@@ -1,7 +1,7 @@
 name: clauding-onprem
 services:
   workspace:
-    image: clauding-onprem/workspace:0.5.0
+    image: clauding-onprem/workspace:0.6.0
     build:
       context: ./apps/workspace/docker
       network: none
@@ -19,9 +19,11 @@ services:
       - socket:/run/apibond:ro
     env_file: ./workspace.env
   apibond:
-    image: clauding-onprem/apibond:0.5.0
+    image: clauding-onprem/apibond:0.6.0
     build:
       context: ./apps/apibond/docker
+      additional_contexts:
+        clauding-lib: ../lib
       network: none
     container_name: ${CLAUDING_NAME:-clauding}-apibond
     platform: linux/amd64

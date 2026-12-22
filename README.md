@@ -54,15 +54,25 @@ This installs the launcher command. Install Claude Code and start your model ser
 
 ### 2. Save your connection
 
-Use the exact model ID advertised by your server. Replace `my-local-model` in this example:
+Start your model server, then run:
 
 ```sh
-clauding --init http://127.0.0.1:1234 my-local-model
+clauding --init
 ```
 
-This creates `~/.clauding/config.json`. On Windows, that is `%USERPROFILE%\.clauding\config.json`. If the file already exists, `--init` keeps it intact; edit the file to change the connection.
+This looks for LM Studio, Ollama, vLLM, llama.cpp, and Apibond on their default ports on this computer. A single model is saved right away; with several, you pick a number. The context window is saved too when the server reports it. You can also skip this step: running `clauding` in a terminal without a config starts the same setup.
 
-Use the base URL before `/v1/messages`, for example `http://127.0.0.1:1234`. Put a remote server's host and port here when inference runs on another machine.
+For a server on another machine, give its address. `http://` and a trailing `/v1` are optional. With a model ID, the connection is saved even if the server is off.
+
+```sh
+clauding --init 192.168.0.10:1234
+clauding --init 192.168.0.10:1234 my-local-model
+clauding --add                              # save another model or server
+```
+
+To use the same model in Codex, run the `codexing --init …` command printed after saving. [Codexing](https://github.com/hikaMaeng/codexing) is installed separately.
+
+This creates `~/.clauding/config.json`. On Windows, that is `%USERPROFILE%\.clauding\config.json`. If the file already exists, `--init` keeps it intact; use `--add` for another model and edit the file for anything else.
 
 ### 3. Start a session in your project
 
@@ -173,13 +183,7 @@ Clauding adds a connection control to Anthropic's graphical Claude Code chat. Th
 
 ### 2. Configure the model connection
 
-Start your model server and load the model. In a terminal, create your Clauding configuration with the server's base URL and exact model ID:
-
-```sh
-clauding --init http://127.0.0.1:1234 my-local-model
-```
-
-Use the URL prefix before `/v1/messages`. For example, if the Messages endpoint is `http://127.0.0.1:1234/v1/messages`, enter `http://127.0.0.1:1234`. Replace `my-local-model` with the ID your server serves. The integrated chat uses the same [single-model configuration](#configure-a-model) or [models array](#choose-between-models-or-servers) as the terminal launcher.
+Start your model server and load the model. In a terminal, run `clauding --init`, or go straight to the next step: registration starts the same setup when no config exists. The integrated chat uses the same [single-model configuration](#configure-a-model) or [models array](#choose-between-models-or-servers) as the terminal launcher.
 
 `--init` creates `~/.clauding/config.json` when it is absent. On Windows, edit `%USERPROFILE%\.clauding\config.json` if you already have a configuration. Set `authToken` if the server requires a Bearer token and match `contextTokens` to the server's deployed window.
 
@@ -226,7 +230,7 @@ Indices start at 1. The default is saved as `modelSelector` in `~/.clauding/vsco
 | Symptom | What to check |
 | --- | --- |
 | `/vscode` is treated as a folder or missing from help | Update Clauding. In Windows PowerShell, run `Get-Command clauding -All` to see whether an older script is taking precedence over the npm launcher. |
-| Setup rejects VS Code's `settings.json` | Automatic registration currently requires strict JSON. Remove comments and trailing commas from the user settings file after saving a copy, then retry. |
+| Setup rejects VS Code's `settings.json` | Comments and trailing commas are fine. Fix the syntax error or duplicate key in the file, then retry. |
 | The toggle is missing | Check the official extension and the default local profile. Turn off **Claude Code: Use Terminal**, reload the window, open a new chat, and try `/clauding`. Extension or organization policy can restrict Mods. |
 | Sign-in is offered, or the account check times out | If offered, choose **Continue without Signing In**, then open a new chat and check that Clauding is ON. If the panel reports an unresolved account check, select **Clauding ON** manually. Verify that the active profile has the two settings printed by setup. |
 | Clauding is ON and the prompt fails | Check that the server is running and reachable from the VS Code host, its `POST /v1/messages` route accepts your token, and it serves the exact model ID in the control. |

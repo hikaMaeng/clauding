@@ -1,10 +1,13 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { endpoint } from './clauding/gateway.mjs';
+import { endpoint } from './clauding/gateway.js';
+import { offlineConnection } from './clauding/discover.js';
 
 export const root = import.meta.dirname;
 export const profile = join(homedir(), '.onprem-code');
+// Codex requires a window size even when the server does not report one.
+export const defaultContext = 32768;
 export const windows = process.platform === 'win32';
 export const configPath = join(profile,'api.json');
 export const read = path => JSON.parse(readFileSync(path,'utf8').replace(/^\uFEFF/,''));
@@ -27,13 +30,13 @@ export function executable(name) {
 function create(path,value) {
   if (!existsSync(path)) writeFileSync(path,JSON.stringify(value,null,2)+'\n',{mode:0o600,flag:'wx'});
 }
-export function prepare(url) {
+export async function prepare(url,model) {
   const baseUrl = endpoint(url || 'http://127.0.0.1:18180').href.replace(/\/$/,'');
   const user = join(profile,'data','User');
   for (const dir of [user,extensionDir,join(profile,'claude'),join(profile,'codex')]) {
     mkdirSync(dir,{recursive:true,mode:0o700});
   }
-  create(configPath,{baseUrl,model:'qwen38-27b',contextTokens:150000});
+  if (!existsSync(configPath)) create(configPath,await offlineConnection(baseUrl,model));
   if (url && read(configPath).baseUrl !== baseUrl) throw new Error('Existing address preserved. Edit '+configPath);
   create(join(profile,'claude','.claude.json'),{hasCompletedOnboarding:true,theme:'dark'});
   const file = join(user,'settings.json');
@@ -50,5 +53,7 @@ export function prepare(url) {
     'chatgpt.openOnStartup':false
   });
   writeFileSync(file,JSON.stringify(settings,null,2)+'\n',{mode:0o600});
-  console.log('Dedicated profile:',profile, 'API:',read(configPath).baseUrl);
+  const saved = read(configPath);
+  console.log('Dedicated profile:',profile,'API:',saved.baseUrl,'Model:',saved.model);
+  if (!saved.contextTokens) console.log('Context window unknown; Codex uses '+defaultContext+'. Set contextTokens in '+configPath);
 }

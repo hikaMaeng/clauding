@@ -1,6 +1,6 @@
 # Usage
 
-Run `clauding --init <base-url> <model-id>` once, then use `clauding` in the desired folder. With no arguments, `--init` creates an LM Studio example targeting `127.0.0.1:1234` and `openai/gpt-oss-20b`. Match the model to your server before launching.
+Start your model server, then run `clauding` in the desired folder. The first run finds the server, asks for a model if there are several, and saves the choice. `clauding --init` does the same without starting a session, and `clauding --add` saves more models.
 
 The config folder is `%USERPROFILE%\.clauding` on Windows and `$HOME/.clauding` on macOS and Linux. Start a new session after changing either JSON file.
 
@@ -14,16 +14,17 @@ clauding --help
 claude --version
 ```
 
-Start a server that supports `POST /v1/messages` and load the model. Replace `my-local-model` with its actual advertised model ID:
+Start a server that supports `POST /v1/messages` and load the model:
 
 ```sh
-clauding --init http://127.0.0.1:1234 my-local-model
+clauding --init                       # server on this computer
+clauding --init 192.168.0.10:1234     # server on another machine
 clauding "./my project"
 ```
 
-Use the API base URL before `/v1/messages`. For a server on another machine, use that machine's host and port. An OpenAI-only endpoint needs an Anthropic-compatible adapter or gateway.
+The address works with or without `http://` and `/v1`. An OpenAI-only endpoint needs an Anthropic-compatible adapter or gateway.
 
-At startup, inspect the model name and `/status`, then send a short prompt. `clauding --init` never replaces an existing config: edit `config.json` directly if it already exists.
+At startup, inspect the model name and `/status`, then send a short prompt. `clauding --init` never replaces an existing config. Use `--add` for another model, or edit `config.json`.
 
 ## Single model and authentication
 
@@ -132,8 +133,10 @@ On Windows, if an earlier PowerShell launcher takes precedence on PATH, invoke t
 | Symptom | What to check |
 | --- | --- |
 | `Claude Code was not found on PATH` | Install the official CLI, reopen the terminal if PATH changed, and check `claude --version`. On Windows, Clauding supports a native executable or the official npm package behind `claude.cmd`. |
-| `Configuration not found` | Run `clauding --init <base-url> <model-id>`, or check the config location under the current user's home. |
-| `--init` says the file already exists | Edit that file; initialization deliberately preserves existing single-model and model-list configs. |
+| `Configuration not found` | Run `clauding --init`, or check the config location under the current user's home. |
+| `--init` says the file already exists | Use `clauding --add`, or edit that file. Existing configs are preserved. |
+| `No running model server was found` | Start the server and load a model, or give its address: `clauding --init <host:port>`. Discovery checks only common ports on this computer. |
+| `Model server unavailable at …` | The relay could not reach the configured server. Check that it is running and that `baseUrl` is right. |
 | `ANTHROPIC_BASE_URL conflicts` | Resolve the differing declaration in the source named by the error. The check runs before the Claude child starts. See [scope and limits](constraints.md#endpoint-checks). |
 | `ECONNREFUSED` or a connection timeout | Check that the configured host/port is reachable and the server is listening. Health URLs are provider-specific. A firewall hint in an error is not proof of the cause. |
 | HTTP 404 or an unsupported API error | Check the base path and that the endpoint implements the Anthropic Messages API, not only Chat Completions. |

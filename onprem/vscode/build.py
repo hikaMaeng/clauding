@@ -97,6 +97,11 @@ def entrypoints(win,stage):
             (stage/name).write_text('#!/bin/sh\nset -eu\nbase=$(CDPATH= cd -P "$(dirname "$0")" && pwd)\nexec "$base/node" "$base/'+name+'.mjs" "$@"\n',encoding='utf8',newline='\n')
 
 
+def revision(repo):
+    git=lambda *args: subprocess.run(['git','-C',repo,*args],check=True,stdout=subprocess.PIPE,encoding='utf8').stdout.strip()
+    return dict(commit=git('rev-parse','HEAD'),modified=bool(git('status','--porcelain')),files={})
+
+
 def build(system,cache,dest,codexing):
     win=system=='win'
     target='windows-x64' if win else 'linux-x64'
@@ -111,16 +116,19 @@ def build(system,cache,dest,codexing):
                      *[cmd+('.cmd' if win else '.sh') for cmd in ['install','start']]]:
             data=(source/name).read_text(encoding='utf8')
             (stage/name).write_text(data,encoding='utf8',newline='\r\n' if name.endswith('.cmd') else '\n')
+        # Record which source produced this kit; the files come from two repositories.
+        sources={name:revision(repo) for name,repo in [('clauding',root),('codexing',codexing)]}
         for folder,files in {
-            'clauding':[root/'onprem/native/gateway.mjs'],
+            'clauding':[root/f'lib/{file}.js' for file in ['gateway','discover','models','environment','endpoint']],
             'codexing':[codexing/f'onprem/native/{file}.mjs' for file in ['gateway','patch']]+
                        [codexing/f'lib/{file}.js' for file in ['provider','config','lifecycle']]
         }.items():
             (stage/folder).mkdir()
             for file in files:
                 shutil.copyfile(file,stage/folder/file.name)
+                sources[folder]['files'][file.name]=digest(file)
         (stage/'package.json').write_text('{"type":"module"}',encoding='utf8')
-        (stage/'versions.json').write_text(json.dumps(dict(**versions,target=target,sha256=pins[system]),indent=2),encoding='utf8')
+        (stage/'versions.json').write_text(json.dumps(dict(**versions,target=target,sha256=pins[system],sources=sources),indent=2),encoding='utf8')
         with zipfile.ZipFile(path,'x',zipfile.ZIP_DEFLATED,compresslevel=2) as z:
             for file in sorted(stage.rglob('*')):
                 if file.is_file():

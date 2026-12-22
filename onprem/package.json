@@ -6,7 +6,7 @@
     "update:check": "python -B native/update.py --check",
     "pack:offline": "python -B native/update.py --rebuild",
     "pack:docker-test": "python pack.py",
-    "test": "node --test native/gateway.test.mjs && python -B -m unittest discover -s native",
+    "test": "node --test ../test/gateway.test.js ../test/discover.test.js && python -B -m unittest discover -s native",
     "deploy": "npm run pack:docker-test && powershell.exe -NoProfile -File dist/kit/install.ps1"
   }
 }

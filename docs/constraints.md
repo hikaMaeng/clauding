@@ -5,6 +5,12 @@
 - Claude Code features that depend on Claude account credentials or Anthropic-hosted services have their own availability and authentication rules. [Tools reference](https://code.claude.com/docs/en/tools-reference)
 - The user supplies the official Claude Code CLI and is subject to its applicable terms. [Claude Code legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)
 
+## Relay
+
+- A Claude Code process that outlives the launcher loses its connection, because the relay closes with the launcher.
+- If a settings file declares the same `ANTHROPIC_BASE_URL` as the config, Claude Code uses that value and skips the relay. Remove the declaration for servers that reject later system messages.
+- Model alias variables set in a Claude Code settings file override the ones Clauding supplies.
+
 ## Endpoint checks
 
 Before launching Claude Code, Clauding compares the selected URL with `ANTHROPIC_BASE_URL` in the process environment and enabled local settings. It checks the user settings directory (including `CLAUDE_CONFIG_DIR`), shared project settings in the working directory, explicit `--settings` files or inline JSON, and local `managed-settings.json` plus non-hidden `managed-settings.d/*.json`.

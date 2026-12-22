@@ -18,6 +18,8 @@ npm run update
 npm run update -- --api http://192.168.0.6:18180
 ```
 
+시험 모델은 `--model`로 바꾼다. 기본값은 `qwen38-27b`다.
+
 1. 빌드 도구가 여섯 플랫폼의 Claude Code 버전과 npm SHA-512를 확인하고 Node.js 원본의 SHA-256을 대조한다. 다운로드한 파일은 `dist/runtime-cache`에 보관한다.
 2. 임시 폴더에서 ZIP을 만들고 압축 무결성과 실행 파일의 CPU 형식을 검사한다. 빌드 PC와 같은 플랫폼의 ZIP을 풀어 실행 파일 버전과 중계기 동작을 검사한다.
 3. 임시 사용자 설정으로 Apibond의 `qwen38-27b`에 연결한다. 응답을 받고 모델이 `result.txt`에 `16`을 쓰는지 확인한다. 시험용 서버는 인증 없이 Messages API를 받아야 한다.
@@ -39,7 +41,7 @@ Windows x64 빌드 PC에서 Clauding과 Codexing 저장소를 같은 부모 폴�
 python -B onprem/vscode/build.py
 ```
 
-빌드 도구는 공식 VSIX와 Node.js의 SHA-256을 대조하고 Windows x64와 Linux x64용 ZIP을 각각 만든다. 결과는 이 문서 옆의 `dist/vscode` 아래에 저장한다. [설치 안내](vscode/README.ko.md)에 따라 대상 PC에 설치된 VS Code를 사용한다. 편집기 본체는 ZIP에서 제외한다.
+빌드 도구는 공식 VSIX와 Node.js의 SHA-256을 대조하고 Windows x64와 Linux x64용 ZIP을 각각 만든다. 결과는 이 문서 옆의 `dist/vscode` 아래에 저장한다. [설치 안내](vscode/README.ko.md)에 따라 대상 PC에 설치된 VS Code를 사용한다. 편집기 본체는 ZIP에서 제외한다. ZIP 안의 `versions.json`에는 두 저장소의 커밋, 미커밋 변경 여부와 복사한 파일의 SHA-256이 남는다. 배포용은 두 저장소를 모두 커밋한 뒤 빌드한다.
 
 터미널용 `npm run update`는 확장 버전을 바꾸지 않는다. 확장을 갱신할 때는 `vscode/build.py`에서 버전과 해시를 함께 변경한다. 새 ZIP으로 두 확장의 대화와 파일 편집을 확인한 뒤 반입한다.
 

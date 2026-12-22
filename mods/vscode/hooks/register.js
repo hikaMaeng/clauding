@@ -4,13 +4,14 @@ let switching = false;
 let entries = [];
 let selected = 0;
 let original = {};
+let relays = {};
 let error = '';
 let openingTimer;
 
 function endpoint(value) {
   const url = new URL(value.trim());
   if (!['http:', 'https:'].includes(url.protocol)) throw Error('Unsupported model endpoint.');
-  url.pathname = url.pathname.replace(/\/+$/, '') || '/';
+  url.pathname = url.pathname.replace(/\/+$/, '').replace(/\/v1$/, '') || '/';
   return url.search || url.hash ? url.toString() : url.toString().replace(/\/$/, '');
 }
 
@@ -55,7 +56,16 @@ async function applyEnvironment($, local) {
   check(await $.env.set('CLAUDE_CODE_MAX_CONTEXT_TOKENS', local ? item.contextTokens?.toString() : original.CLAUDE_CODE_MAX_CONTEXT_TOKENS));
   check(await $.env.set('CLAUDE_CODE_ATTRIBUTION_HEADER', local ? '0' : original.CLAUDE_CODE_ATTRIBUTION_HEADER));
   check(await $.env.set('CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC', local ? '1' : original.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC));
-  if (local) check(await $.env.set('ANTHROPIC_BASE_URL', endpoint(item.baseUrl)));
+  // Subagents and background requests use these aliases instead of the main model.
+  const model = local ? item.model.trim() : undefined;
+  check(await $.env.set('CLAUDE_CODE_SUBAGENT_MODEL', local ? model : original.CLAUDE_CODE_SUBAGENT_MODEL));
+  check(await $.env.set('ANTHROPIC_DEFAULT_HAIKU_MODEL', local ? model : original.ANTHROPIC_DEFAULT_HAIKU_MODEL));
+  check(await $.env.set('ANTHROPIC_DEFAULT_SONNET_MODEL', local ? model : original.ANTHROPIC_DEFAULT_SONNET_MODEL));
+  check(await $.env.set('ANTHROPIC_DEFAULT_OPUS_MODEL', local ? model : original.ANTHROPIC_DEFAULT_OPUS_MODEL));
+  check(await $.env.set('ANTHROPIC_DEFAULT_FABLE_MODEL', local ? model : original.ANTHROPIC_DEFAULT_FABLE_MODEL));
+  check(await $.env.set('ANTHROPIC_SMALL_FAST_MODEL', local ? undefined : original.ANTHROPIC_SMALL_FAST_MODEL));
+  // A server added to config.json after this process started has no relay yet.
+  if (local) check(await $.env.set('ANTHROPIC_BASE_URL', relays[item.baseUrl] ?? endpoint(item.baseUrl)));
   check(await $.env.set('ANTHROPIC_AUTH_TOKEN', local ? item.authToken?.trim() || 'lmstudio' : original.ANTHROPIC_AUTH_TOKEN));
 }
 
@@ -87,6 +97,7 @@ export function register(on) {
   on('session.start', async ($, e, next) => {
     const snapshot = await $.env.get('CLAUDING_VSCODE_ORIGINAL_ENV');
     original = JSON.parse(snapshot || '{}');
+    relays = JSON.parse(await $.env.get('CLAUDING_VSCODE_RELAYS') || '{}');
     await $.command.register({ name: 'clauding', description: 'Show Clauding connection controls', argumentHint: '[on|off]', immediate: true });
     try {
       await loadConfiguration($, true);

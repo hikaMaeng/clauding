@@ -1,6 +1,6 @@
 {
   "name": "clauding",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Switch the official Claude Code chat between its original connection and Clauding",
   "author": { "name": "hikaMaeng" },
   "license": "UNLICENSED"

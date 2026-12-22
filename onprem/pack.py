@@ -12,7 +12,7 @@ root = Path(__file__).resolve().parent
 dist = root / "dist"
 kit = dist / "kit"
 release = dist / "release"
-archive_name = "clauding-onprem-0.5.0-linux-amd64.zip"
+archive_name = "clauding-onprem-0.6.0-linux-amd64.zip"
 scripts = ("docker-compose.yml", "workspace.env", "install.ps1", "install.sh", "verify.py", "README.ko.md")
 artifacts = ("images.tar", "clauding-linux-x64.zip")
 native_sha = "7c9da03e96071b6ae1e235cd284e38ac88560270ad0edc3aeaf53eeb2e124511"
@@ -26,7 +26,7 @@ def digest(path):
 def assemble(cache):
     kit.mkdir(parents=True, exist_ok=True)
     packages = {"claude.tgz": cache / "anthropic-ai-claude-code-linux-x64-2.1.334.tgz",
-                "clauding.tgz": cache / "clauding-0.5.0.tgz"}
+                "clauding.tgz": cache / "clauding-0.6.0.tgz"}
     checksums = {name: digest(path) for name, path in packages.items()}
     if checksums["claude.tgz"] != native_sha:
         raise ValueError("Unexpected Claude Code archive")
@@ -76,5 +76,5 @@ if __name__ == "__main__":
                            cwd=root, check=True)
         subprocess.run(["docker", "compose", "build"], cwd=root, check=True)
         subprocess.run(["docker", "image", "save", "--output", cache / "images.tar",
-                        "clauding-onprem/workspace:0.5.0", "clauding-onprem/apibond:0.5.0"], check=True)
+                        "clauding-onprem/workspace:0.6.0", "clauding-onprem/apibond:0.6.0"], check=True)
         assemble(cache)
