@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, statSync, 
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve, delimiter } from 'node:path';
 import { endpoint, startGateway } from './lib/gateway.js';
-import { offlineConnection } from './lib/discover.js';
+import { apiBase, offlineConnection } from './lib/discover.js';
 import { selectModel } from './lib/models.js';
 import { makeEnvironment } from './lib/environment.js';
 import { assertEndpointCompatible } from './lib/endpoint.js';
@@ -23,7 +23,7 @@ async function main() {
     return;
   }
   if (args[0] === '--install') {
-    const baseUrl = endpoint(args[1] || 'http://127.0.0.1:18180').href.replace(/\/$/, '');
+    const baseUrl = endpoint(apiBase(args[1] || 'http://127.0.0.1:18180')).href.replace(/\/$/, '');
     mkdirSync(profile, { recursive:true, mode:0o700 });
     if (!existsSync(settings)) {
       const config = await offlineConnection(baseUrl, args[2]);

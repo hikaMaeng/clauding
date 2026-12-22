@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { endpoint } from './clauding/gateway.js';
-import { offlineConnection } from './clauding/discover.js';
+import { apiBase, offlineConnection } from './clauding/discover.js';
 
 export const root = import.meta.dirname;
 export const profile = join(homedir(), '.onprem-code');
@@ -31,7 +31,7 @@ function create(path,value) {
   if (!existsSync(path)) writeFileSync(path,JSON.stringify(value,null,2)+'\n',{mode:0o600,flag:'wx'});
 }
 export async function prepare(url,model) {
-  const baseUrl = endpoint(url || 'http://127.0.0.1:18180').href.replace(/\/$/,'');
+  const baseUrl = endpoint(apiBase(url || 'http://127.0.0.1:18180')).href.replace(/\/$/,'');
   const user = join(profile,'data','User');
   for (const dir of [user,extensionDir,join(profile,'claude'),join(profile,'codex')]) {
     mkdirSync(dir,{recursive:true,mode:0o700});
