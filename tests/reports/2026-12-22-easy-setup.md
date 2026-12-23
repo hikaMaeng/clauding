@@ -34,6 +34,17 @@
 
 Docker의 401은 Apibond가 컨테이너에서 온 요청에 인증 키를 요구해서 생긴다. 중계기 없이 컨테이너에서 직접 보내도 같고 0.4.0 이미지에서도 같다. 호스트에서 보낸 요청은 200이다. Docker 시험 구성은 키를 전달하지 않으므로 Apibond에서 이 경로를 허용해야 끝까지 확인할 수 있다.
 
+## GitHub Actions 첫 실행
+
+2026-12-23, `8e6de1a`, [실행 기록](https://github.com/hikaMaeng/clauding/actions/runs/51273265039).
+
+| 환경 | 결과 |
+| --- | --- |
+| ubuntu-latest | 통과 |
+| windows-latest | `npm test` 62개 중 60개 통과, 1개 실패, 1개 건너뜀. 뒤의 Python 시험과 `npm pack`은 실행되지 않음 |
+
+실패한 시험은 `POSIX home-root and ownership exceptions keep local settings in cwd`다. 임시 폴더의 짧은 이름(`RUNNER~1`)과 git이 돌려준 긴 이름을 다른 폴더로 비교했다. 이 비교는 Windows 실행에서는 쓰지 않는 POSIX 경로라 시험의 임시 폴더만 긴 이름으로 바꿨다. 로컬에서 짧은 이름으로 같은 오류를 재현했고, 수정 후 짧은 이름과 일반 경로 모두 62개 중 61개 통과, 0개 실패, 1개 건너뜀이다.
+
 ## 확인하지 못한 것
 
 - 이 저장소는 웹 화면이 없는 명령줄 도구라 브라우저 시험은 하지 않았다.

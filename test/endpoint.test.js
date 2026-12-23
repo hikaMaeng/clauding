@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { assertEndpointCompatible, normalizeEndpoint } from '../lib/endpoint.js';
 
 function fixture(t) {
-  const root = mkdtempSync(join(tmpdir(), 'clauding-endpoint-'));
+  // Git reports long paths; Windows temp directories may use 8.3 short names.
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'clauding-endpoint-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const options = { baseUrl: 'http://localhost:1234/api', cwd: join(root, 'project'),
     args: [], env: {}, platform: process.platform, home: join(root, 'home'), managedDir: join(root, 'managed') };
